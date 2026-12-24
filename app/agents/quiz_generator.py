@@ -187,8 +187,8 @@ class QuizGeneratorAgent:
             print("✅ Generated valid questions - proceeding to save to database")
             
             # Save questions to database
-            from app.services.firebase_service import FirebaseService
-            firebase_service = FirebaseService(self.db)
+            from app.services.database_service import DatabaseService
+            database_service = DatabaseService(self.db)
             
             saved_questions = []
             for i, question_data in enumerate(questions):
@@ -199,12 +199,13 @@ class QuizGeneratorAgent:
                     "question_text": question_data['question_text'],
                     "options": question_data['options'],
                     "correct_answer": question_data['correct_answer'],
+                    "explanation": question_data.get('explanation'),
                     "time_limit": quiz['time_per_question'],
                     "order": i + 1
                 }
                 
                 try:
-                    question = await firebase_service.create_question(question_dict)
+                    question = await database_service.create_question(question_dict)
                     saved_questions.append(question)
                     print(f"✅ Question {i+1} saved successfully")
                 except Exception as e:
@@ -213,8 +214,7 @@ class QuizGeneratorAgent:
                     print("🔄 Rolling back saved questions due to save failure")
                     for saved_question in saved_questions:
                         try:
-                            # Delete the saved question
-                            firebase_service.db.collection('questions').document(saved_question['id']).delete()
+                            await database_service.delete_question(saved_question['id'])
                             print(f"🗑️ Deleted question {saved_question['id']}")
                         except Exception as delete_error:
                             print(f"❌ Failed to delete question {saved_question['id']}: {delete_error}")

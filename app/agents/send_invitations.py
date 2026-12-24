@@ -25,9 +25,9 @@ class SendInvitationsAgent:
         """Send personalized quiz invitations to all students"""
         
         # Get all students
-        from app.services.firebase_service import FirebaseService
-        firebase_service = FirebaseService(self.db)
-        students = await firebase_service.get_all_students()
+        from app.services.database_service import DatabaseService
+        database_service = DatabaseService(self.db)
+        students = await database_service.get_all_students()
         
         if not students:
             return {
@@ -85,7 +85,7 @@ class SendInvitationsAgent:
 
                 # Get quiz questions at the time of invitation
                 print(f"📋 Getting questions for quiz {quiz['id']} at invitation time...")
-                quiz_questions = await firebase_service.get_questions_by_quiz(quiz['id'])
+                quiz_questions = await database_service.get_questions_by_quiz(quiz['id'])
                 
                 if not quiz_questions:
                     print(f"⚠️ No questions found for quiz {quiz['id']}. Skipping invitation for {student['name']}")
@@ -127,8 +127,8 @@ class SendInvitationsAgent:
                     "invitation_created_at": datetime.utcnow().isoformat()
                 }
                 
-                invitation = await firebase_service.create_quiz_invitation(invitation_dict)
-                print(f"✅ Created enhanced invitation in Firebase with ID: {invitation['id']}")
+                invitation = await database_service.create_quiz_invitation(invitation_dict)
+                print(f"✅ Created enhanced invitation in PostgreSQL with ID: {invitation['id']}")
                 print(f"📊 Invitation includes {len(quiz_questions)} questions snapshot")
 
                 # Create personalized quiz link for localhost development
@@ -159,7 +159,7 @@ class SendInvitationsAgent:
 
                 if email_sent:
                     # Mark invitation as sent
-                    await firebase_service.update_invitation(
+                    await database_service.update_invitation(
                         invitation['id'],
                         {"sent_at": "now()"}
                     )

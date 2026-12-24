@@ -43,6 +43,9 @@ class QuizSettings(BaseModel):
 class QuizCreate(QuizSettings):
     pass
 
+class QuizStatusUpdate(BaseModel):
+    is_active: bool
+
 class QuizResponse(QuizSettings):
     id: str
     is_active: bool

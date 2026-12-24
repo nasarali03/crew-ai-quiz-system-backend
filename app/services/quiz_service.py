@@ -1,22 +1,22 @@
 import secrets
 from typing import List, Optional, Dict, Any
 from app.models.schemas import (
-    QuizResponse, QuestionResponse, QuizSubmission, 
+    StudentResponse, QuizResponse, QuestionResponse, QuizSubmission,
     QuizAnswerResponse, QuizResultResponse
 )
 from app.agents.score_and_notify import ScoreAndNotifyAgent
-from app.services.firebase_service import FirebaseService
+from app.services.database_service import DatabaseService
 
 class QuizService:
     def __init__(self, db):
         self.db = db
-        self.firebase_service = FirebaseService(db)
+        self.database_service = DatabaseService(db)
 
     async def get_quiz_by_token(self, token: str) -> Optional[QuizResponse]:
         """Get quiz details by invitation token using invitation's quiz snapshot"""
         print(f"🎯 QuizService: Getting quiz by token {token[:10]}...")
         
-        invitation = await self.firebase_service.get_invitation_by_token(token)
+        invitation = await self.database_service.get_invitation_by_token(token)
         
         if not invitation:
             print(f"❌ QuizService: No invitation found for token {token[:10]}...")
@@ -48,7 +48,7 @@ class QuizService:
         else:
             # Fallback to current quiz data (old format invitations)
             print(f"🔄 QuizService: Using current quiz data (legacy invitation)")
-            quiz = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
+            quiz = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
             if not quiz:
                 print(f"❌ QuizService: Quiz {invitation['quiz_id']} not found")
                 return None
@@ -71,7 +71,7 @@ class QuizService:
         """Get quiz questions for student using invitation's questions snapshot"""
         print(f"📋 QuizService: Getting questions by token {token[:10]}...")
         
-        invitation = await self.firebase_service.get_invitation_by_token(token)
+        invitation = await self.database_service.get_invitation_by_token(token)
         
         if not invitation or invitation.get('is_used', False):
             print(f"❌ QuizService: Invalid or used invitation")
@@ -95,7 +95,7 @@ class QuizService:
         else:
             # Fallback to current questions (old format invitations)
             print(f"🔄 QuizService: Using current questions (legacy invitation)")
-            questions = await self.firebase_service.get_questions_by_quiz(invitation['quiz_id'])
+            questions = await self.database_service.get_questions_by_quiz(invitation['quiz_id'])
             return [
                 QuestionResponse(
                     id=question['id'],
@@ -109,16 +109,16 @@ class QuizService:
     async def submit_quiz_answers(self, token: str, submission: QuizSubmission) -> Optional[QuizResultResponse]:
         """Submit quiz answers and get results"""
         # Get invitation
-        invitation = await self.firebase_service.get_invitation_by_token(token)
+        invitation = await self.database_service.get_invitation_by_token(token)
         
         if not invitation or invitation.get('is_used', False):
             return None
         
         # Mark invitation as used
-        await self.firebase_service.update_invitation(invitation['id'], {"is_used": True})
+        await self.database_service.update_invitation(invitation['id'], {"is_used": True})
         
         # Get quiz, questions, and student data
-        student = await self.firebase_service.get_student_by_id(invitation['student_id'])
+        student = await self.database_service.get_student_by_id(invitation['student_id'])
         if not student:
             return None
         
@@ -130,8 +130,8 @@ class QuizService:
         else:
             # Fallback to current data (legacy invitations)
             print(f"🔄 QuizService: Using current data for answer validation")
-            quiz_data = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
-            questions = await self.firebase_service.get_questions_by_quiz(invitation['quiz_id'])
+            quiz_data = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
+            questions = await self.database_service.get_questions_by_quiz(invitation['quiz_id'])
             if not quiz_data or not questions:
                 return None
         
@@ -155,7 +155,7 @@ class QuizService:
                 total_score += 1
             
             # Save answer
-            await self.firebase_service.create_quiz_answer({
+            await self.database_service.create_quiz_answer({
                 "question_id": answer_data.question_id,
                 "student_id": invitation['student_id'],
                 "invitation_id": invitation['id'],
@@ -169,7 +169,7 @@ class QuizService:
         percentage = (total_score / total_questions) * 100 if total_questions > 0 else 0
         
         # Create quiz result
-        quiz_result = await self.firebase_service.create_quiz_result({
+        quiz_result = await self.database_service.create_quiz_result({
             "quiz_id": invitation['quiz_id'],
             "student_id": invitation['student_id'],
             "total_score": total_score,
@@ -198,13 +198,13 @@ class QuizService:
 
     async def get_quiz_status(self, token: str) -> Dict[str, Any]:
         """Check if quiz is accessible and get basic info"""
-        invitation = await self.firebase_service.get_invitation_by_token(token)
+        invitation = await self.database_service.get_invitation_by_token(token)
         
         if not invitation:
             return None
         
-        quiz = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
-        student = await self.firebase_service.get_student_by_id(invitation['student_id'])
+        quiz = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
+        student = await self.database_service.get_student_by_id(invitation['student_id'])
         
         if not quiz or not student:
             return None

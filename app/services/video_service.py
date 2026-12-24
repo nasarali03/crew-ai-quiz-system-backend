@@ -1,16 +1,16 @@
 from typing import List, Optional, Dict, Any
 from app.models.schemas import (
-    VideoSubmissionCreate, VideoSubmissionResponse, 
+    StudentResponse, VideoSubmissionCreate, VideoSubmissionResponse,
     VideoTranscriptResponse, EmailNotification
 )
 from app.agents.process_video import ProcessVideoAgent
 from app.agents.final_video_ranking import FinalVideoRankingAgent
-from app.services.firebase_service import FirebaseService
+from app.services.database_service import DatabaseService
 
 class VideoService:
     def __init__(self, db):
         self.db = db
-        self.firebase_service = FirebaseService(db)
+        self.database_service = DatabaseService(db)
 
     async def submit_video(self, video_data: VideoSubmissionCreate, student_email: str = None) -> Optional[VideoSubmissionResponse]:
         """Submit video URL for evaluation"""
@@ -19,7 +19,7 @@ class VideoService:
         if not student_email:
             return None
             
-        student = await self.firebase_service.get_student_by_email(student_email)
+        student = await self.database_service.get_student_by_email(student_email)
         
         if not student:
             return None
@@ -31,7 +31,7 @@ class VideoService:
             "topic": video_data.topic,
             "is_processed": False
         }
-        submission = await self.firebase_service.create_video_submission(submission_dict)
+        submission = await self.database_service.create_video_submission(submission_dict)
         
         return VideoSubmissionResponse(
             id=submission['id'],
@@ -50,11 +50,11 @@ class VideoService:
 
     async def get_all_submissions(self) -> List[VideoSubmissionResponse]:
         """Get all video submissions"""
-        submissions = await self.firebase_service.get_all_video_submissions()
+        submissions = await self.database_service.get_all_video_submissions()
         
         result = []
         for submission in submissions:
-            student = await self.firebase_service.get_student_by_id(submission['student_id'])
+            student = await self.database_service.get_student_by_id(submission['student_id'])
             if student:
                 result.append(VideoSubmissionResponse(
                     id=submission['id'],
@@ -74,7 +74,7 @@ class VideoService:
 
     async def get_video_transcript(self, submission_id: str) -> Optional[VideoTranscriptResponse]:
         """Get video transcript and evaluation"""
-        transcript = await self.firebase_service.get_transcript_by_submission(submission_id)
+        transcript = await self.database_service.get_transcript_by_submission(submission_id)
         
         if not transcript:
             return None
@@ -92,7 +92,7 @@ class VideoService:
     async def process_all_pending_videos(self) -> Dict[str, Any]:
         """Trigger ProcessVideo agent to evaluate all pending videos"""
         # Get all unprocessed video submissions
-        pending_submissions = await self.firebase_service.get_pending_video_submissions()
+        pending_submissions = await self.database_service.get_pending_video_submissions()
         
         if not pending_submissions:
             return {"message": "No pending videos to process"}
@@ -121,11 +121,11 @@ class VideoService:
     async def get_video_rankings(self) -> Dict[str, Any]:
         """Get final video rankings and winners"""
         # Get all processed video submissions with transcripts
-        submissions = await self.firebase_service.get_processed_submissions_with_transcripts()
+        submissions = await self.database_service.get_processed_submissions_with_transcripts()
         
         rankings = []
         for i, submission in enumerate(submissions, 1):
-            student = await self.firebase_service.get_student_by_id(submission['student_id'])
+            student = await self.database_service.get_student_by_id(submission['student_id'])
             if student:
                 rankings.append({
                     "rank": i,

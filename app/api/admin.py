@@ -5,7 +5,7 @@ import io
 
 from app.database import get_db
 from app.models.schemas import (
-    StudentCreate, StudentResponse, QuizCreate, QuizResponse, 
+    StudentCreate, StudentResponse, QuizCreate, QuizStatusUpdate, QuizResponse,
     ExcelUploadResponse, QuizResultResponse
 )
 from app.services.admin_service import AdminService
@@ -239,6 +239,24 @@ async def update_quiz(
     """Update a quiz"""
     admin_service = AdminService(db)
     return await admin_service.update_quiz(quiz_id, quiz_data, "default-admin-id")
+
+@router.patch("/quizzes/{quiz_id}")
+async def update_quiz_status(
+    quiz_id: str,
+    status_data: QuizStatusUpdate,
+    db = Depends(get_db)
+):
+    """Activate or deactivate a quiz"""
+    admin_service = AdminService(db)
+    try:
+        return await admin_service.update_quiz_status(
+            quiz_id, status_data.is_active, "default-admin-id"
+        )
+    except ValueError as e:
+        message = str(e)
+        status_code = 404 if "not found" in message.lower() or "access denied" in message.lower() else 400
+        raise HTTPException(status_code=status_code, detail=message)
+
 
 @router.get("/quiz/{quiz_id}/questions")
 async def get_quiz_questions(

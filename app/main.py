@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
@@ -9,13 +10,27 @@ load_dotenv()
 
 # Import routers
 from app.api import admin, quiz, video, auth, workflow, crewai, simple_quiz
-from app.database import init_db
+from app.database import init_db, close_db, check_connection, get_db
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        await init_db()
+        print("✅ PostgreSQL database initialized successfully")
+    except Exception as e:
+        print(f"⚠️  Database initialization failed: {e}")
+        print("Server will start without database. Some features may not work.")
+    yield
+    await close_db()
+
 
 # Create FastAPI app
 app = FastAPI(
     title="CrewAI Quiz System API",
     description="Backend API for automated quiz generation and student management",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # CORS middleware
@@ -40,26 +55,17 @@ app.include_router(workflow.router, prefix="/api/workflow", tags=["Workflow"])
 app.include_router(crewai.router, prefix="/api/crewai", tags=["CrewAI"])
 app.include_router(simple_quiz.router, prefix="/api/simple-quiz", tags=["Simple Quiz"])
 
-# Initialize database
-@app.on_event("startup")
-async def startup_event():
-    try:
-        db = init_db()
-        if db is None:
-            print("⚠️  Firebase not initialized. Some features may not work.")
-        else:
-            print("✅ Database initialized successfully")
-    except Exception as e:
-        print(f"⚠️  Database initialization failed: {e}")
-        print("Server will start without database. Some features may not work.")
-
 @app.get("/")
 async def root():
     return {"message": "CrewAI Quiz System API", "status": "running"}
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "crewai-quiz-api"}
+    try:
+        await check_connection()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}")
+    return {"status": "healthy", "service": "crewai-quiz-api", "database": "postgresql"}
 
 @app.get("/api/health")
 async def api_health_check():
@@ -146,17 +152,14 @@ async def test_ai_questions():
         }
 
 @app.delete("/api/clear-all-quizzes")
-async def clear_all_quizzes():
+async def clear_all_quizzes(db=Depends(get_db)):
     """Clear all quizzes from database (for testing)"""
     try:
-        from app.services.firebase_service import FirebaseService
-        from app.database import get_db
-        
-        db = get_db()
-        firebase_service = FirebaseService(db)
-        
-        success = await firebase_service.clear_all_quizzes()
-        
+        from app.services.database_service import DatabaseService
+
+        database_service = DatabaseService(db)
+        success = await database_service.clear_all_quizzes()
+
         if success:
             return {
                 "success": True,
@@ -177,16 +180,14 @@ async def clear_all_quizzes():
         }
 
 @app.post("/api/test-crewai-system")
-async def test_crewai_system():
+async def test_crewai_system(db=Depends(get_db)):
     """Test the complete CrewAI system with a sample query"""
     try:
         from app.agents.crewai_quiz_system import CrewAIQuizSystem
-        from app.database import get_db
-        
+
         print("🧪 Testing complete CrewAI system...")
         print("=" * 50)
-        
-        db = get_db()
+
         crewai_system = CrewAIQuizSystem(db)
         
         # Test with a sample query

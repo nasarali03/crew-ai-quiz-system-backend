@@ -446,8 +446,8 @@ class CrewAIQuizSystem:
             
             if result.get("success"):
                 # Save questions to database if successful
-                from app.services.firebase_service import FirebaseService
-                firebase_service = FirebaseService(self.db)
+                from app.services.database_service import DatabaseService
+                database_service = DatabaseService(self.db)
                 
                 saved_questions = []
                 questions = result.get("questions", [])
@@ -463,7 +463,7 @@ class CrewAIQuizSystem:
                     }
                     
                     try:
-                        question = await firebase_service.create_question(question_dict)
+                        question = await database_service.create_question(question_dict)
                         saved_questions.append(question)
                         print(f"✅ Question {i+1} saved successfully")
                     except Exception as e:

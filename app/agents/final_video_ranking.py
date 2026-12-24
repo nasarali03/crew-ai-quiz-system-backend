@@ -17,10 +17,10 @@ class FinalVideoRankingAgent:
         """Rank all video submissions and notify top 2 winners"""
         
         # Get all processed video submissions with transcripts
-        from app.services.firebase_service import FirebaseService
-        firebase_service = FirebaseService(self.db)
+        from app.services.database_service import DatabaseService
+        database_service = DatabaseService(self.db)
         
-        submissions = await firebase_service.get_processed_submissions_with_transcripts()
+        submissions = await database_service.get_processed_submissions_with_transcripts()
         
         if len(submissions) < 2:
             return {
@@ -37,7 +37,7 @@ class FinalVideoRankingAgent:
         for i, submission in enumerate(top_2_submissions, 1):
             try:
                 # Get student data
-                student = await firebase_service.get_student_by_id(submission['student_id'])
+                student = await database_service.get_student_by_id(submission['student_id'])
                 if not student:
                     continue
                 
@@ -89,7 +89,7 @@ class FinalVideoRankingAgent:
         for winner in top_2_submissions:
             try:
                 # Get student data
-                student = await firebase_service.get_student_by_id(winner['student_id'])
+                student = await database_service.get_student_by_id(winner['student_id'])
                 if not student:
                     continue
                 

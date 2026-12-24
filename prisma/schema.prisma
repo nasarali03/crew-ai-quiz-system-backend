@@ -1,19 +1,23 @@
+// Reference schema mirroring app/models/entities.py.
+// The running backend uses SQLAlchemy 2.1 async ORM + Alembic migrations; this
+// Prisma file is kept as a relational-schema reference only.
+
 generator client {
   provider = "prisma-client-py"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model Admin {
-  id        String   @id @default(cuid())
+  id        String   @id @default(uuid())
   email     String   @unique
   password  String
   name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   quizzes Quiz[]
 
@@ -21,35 +25,37 @@ model Admin {
 }
 
 model Student {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  extraInfo String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  studentId  String?  @map("student_id")
+  data       String?
+  extraInfo  String?  @map("extra_info")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
-  quizInvitations QuizInvitation[]
-  quizAnswers     QuizAnswer[]
-  quizResults     QuizResult[]
-  videoSubmission VideoSubmission?
+  quizInvitations   QuizInvitation[]
+  quizAnswers       QuizAnswer[]
+  quizResults       QuizResult[]
+  videoSubmission   VideoSubmission?
 
   @@map("students")
 }
 
 model Quiz {
-  id              String   @id @default(cuid())
+  id              String   @id @default(uuid())
   title           String
   description     String?
   topic           String
   difficulty      String
-  timePerQuestion Int
-  questionType    String
-  totalQuestions  Int
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  timePerQuestion Int      @map("time_per_question")
+  questionType    String   @map("question_type")
+  totalQuestions  Int      @map("total_questions")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  adminId String
+  adminId String @map("admin_id")
   admin   Admin  @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   questions   Question[]
@@ -61,16 +67,17 @@ model Quiz {
 }
 
 model Question {
-  id            String   @id @default(cuid())
-  questionText  String
-  options       String // ✅ CHANGED FROM Json -> String (store JSON string)
-  correctAnswer String
-  timeLimit     Int
+  id            String   @id @default(uuid())
+  questionText  String   @map("question_text")
+  options       Json
+  correctAnswer String   @map("correct_answer")
+  explanation   String?
+  timeLimit     Int      @map("time_limit")
   order         Int
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  quizId String
+  quizId String @map("quiz_id")
   quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   answers QuizAnswer[]
@@ -79,16 +86,20 @@ model Question {
 }
 
 model QuizInvitation {
-  id        String    @id @default(cuid())
-  token     String    @unique
-  isUsed    Boolean   @default(false)
-  sentAt    DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id                 String    @id @default(uuid())
+  token              String    @unique
+  isUsed             Boolean   @default(false) @map("is_used")
+  sentAt             DateTime? @map("sent_at")
+  usedAt             DateTime? @map("used_at")
+  quizSnapshot       Json?     @map("quiz_snapshot")
+  questionsSnapshot  Json?     @map("questions_snapshot")
+  questionsCount     Int?      @map("questions_count")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  quizId    String
-  studentId String
-  quiz      Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId    String @map("quiz_id")
+  studentId String @map("student_id")
+  quiz      Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
   student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   quizAnswers QuizAnswer[]
@@ -98,16 +109,16 @@ model QuizInvitation {
 }
 
 model QuizAnswer {
-  id          String   @id @default(cuid())
+  id          String   @id @default(uuid())
   answer      String
-  isCorrect   Boolean?
-  timeSpent   Int
-  submittedAt DateTime @default(now())
+  isCorrect   Boolean? @map("is_correct")
+  timeSpent   Int      @map("time_spent")
+  submittedAt DateTime @default(now()) @map("submitted_at")
 
-  questionId   String
-  studentId    String
-  invitationId String
-  quizId       String
+  questionId   String @map("question_id")
+  studentId    String @map("student_id")
+  invitationId String @map("invitation_id")
+  quizId       String @map("quiz_id")
 
   question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
   student    Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -118,15 +129,32 @@ model QuizAnswer {
   @@map("quiz_answers")
 }
 
-model VideoSubmission {
-  id          String    @id @default(cuid())
-  videoUrl    String
-  topic       String
-  isProcessed Boolean   @default(false)
-  submittedAt DateTime  @default(now())
-  processedAt DateTime?
+model QuizResult {
+  id             String   @id @default(uuid())
+  totalScore     Int      @map("total_score")
+  totalQuestions Int      @map("total_questions")
+  percentage     Float
+  rank           Int?
+  completedAt    DateTime @default(now()) @map("completed_at")
 
-  studentId String  @unique
+  quizId    String  @map("quiz_id")
+  studentId String  @map("student_id")
+  quiz      Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, studentId])
+  @@map("quiz_results")
+}
+
+model VideoSubmission {
+  id          String    @id @default(uuid())
+  videoUrl    String    @map("video_url")
+  topic       String
+  isProcessed Boolean   @default(false) @map("is_processed")
+  submittedAt DateTime  @default(now()) @map("submitted_at")
+  processedAt DateTime? @map("processed_at")
+
+  studentId String  @unique @map("student_id")
   student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   transcript VideoTranscript?
@@ -135,33 +163,16 @@ model VideoSubmission {
 }
 
 model VideoTranscript {
-  id            String   @id @default(cuid())
-  transcript    String
-  wordCount     Int
-  duration      Int
-  topicCoverage Float
-  evaluation    String? // ✅ CHANGED FROM Json -> String (store JSON string)
-  createdAt     DateTime @default(now())
+  id                String   @id @default(uuid())
+  transcript        String
+  wordCount         Int      @map("word_count")
+  duration          Int
+  topicCoverage     Float    @map("topic_coverage")
+  evaluation        Json?
+  createdAt         DateTime @default(now()) @map("created_at")
 
-  videoSubmissionId String          @unique
+  videoSubmissionId String          @unique @map("video_submission_id")
   videoSubmission   VideoSubmission @relation(fields: [videoSubmissionId], references: [id], onDelete: Cascade)
 
   @@map("video_transcripts")
-}
-
-model QuizResult {
-  id             String   @id @default(cuid())
-  totalScore     Int
-  totalQuestions Int
-  percentage     Float
-  rank           Int?
-  completedAt    DateTime @default(now())
-
-  quizId    String
-  studentId String
-  quiz      Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@unique([quizId, studentId])
-  @@map("quiz_results")
 }

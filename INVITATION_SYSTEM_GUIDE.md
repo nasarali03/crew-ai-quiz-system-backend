@@ -25,7 +25,7 @@ The invitation system allows administrators to send personalized quiz invitation
    - Handles invitation status tracking
    - Provides invitation management functions
 
-4. **FirebaseService** (`app/services/firebase_service.py`)
+4. **DatabaseService** (`app/services/database_service.py`)
    - Database operations for invitations
    - Student and quiz data management
 
@@ -229,7 +229,7 @@ python test_invitation_workflow.py
 2. **Invitations not appearing**
 
    - Verify database connection
-   - Check Firebase configuration
+   - Check PostgreSQL (`DATABASE_URL`) connection and run `alembic upgrade head`
    - Ensure students exist
 
 3. **CrewAI errors**

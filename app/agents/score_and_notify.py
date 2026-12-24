@@ -17,10 +17,10 @@ class ScoreAndNotifyAgent:
         """Score quiz results and notify top 5 students"""
         
         # Get quiz results ordered by score
-        from app.services.firebase_service import FirebaseService
-        firebase_service = FirebaseService(self.db)
+        from app.services.database_service import DatabaseService
+        database_service = DatabaseService(self.db)
         
-        results = await firebase_service.get_quiz_results_by_quiz(quiz_id)
+        results = await database_service.get_quiz_results_by_quiz(quiz_id)
         
         if not results:
             return {
@@ -30,7 +30,7 @@ class ScoreAndNotifyAgent:
         
         # Update rankings
         for i, result in enumerate(results, 1):
-            await firebase_service.update_quiz_result(
+            await database_service.update_quiz_result(
                 result['id'],
                 {"rank": i}
             )
@@ -39,7 +39,7 @@ class ScoreAndNotifyAgent:
         top_5_students = results[:5]
         
         # Get quiz details
-        quiz = await firebase_service.get_quiz_by_id(quiz_id)
+        quiz = await database_service.get_quiz_by_id(quiz_id)
         
         notifications_sent = 0
         failed_notifications = []
@@ -47,7 +47,7 @@ class ScoreAndNotifyAgent:
         for i, result in enumerate(top_5_students, 1):
             try:
                 # Get student data
-                student = await firebase_service.get_student_by_id(result['student_id'])
+                student = await database_service.get_student_by_id(result['student_id'])
                 if not student:
                     continue
                 

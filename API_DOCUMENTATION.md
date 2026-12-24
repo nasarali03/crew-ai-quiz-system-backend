@@ -6,7 +6,7 @@ The CrewAI Quiz System API provides endpoints for automated quiz generation, stu
 
 ## Base URL
 
-- Development: `http://localhost:8000`
+- Development: `http://localhost:8025`
 - Production: `https://your-domain.com`
 
 ## Authentication
@@ -501,14 +501,14 @@ Authorization: Bearer <token>
 import requests
 
 # Register admin
-response = requests.post('http://localhost:8000/api/auth/register', json={
+response = requests.post('http://localhost:8025/api/auth/register', json={
     'email': 'admin@example.com',
     'password': 'password',
     'name': 'Admin'
 })
 
 # Login
-response = requests.post('http://localhost:8000/api/auth/login', data={
+response = requests.post('http://localhost:8025/api/auth/login', data={
     'username': 'admin@example.com',
     'password': 'password'
 })
@@ -516,7 +516,7 @@ token = response.json()['access_token']
 
 # Create quiz
 headers = {'Authorization': f'Bearer {token}'}
-response = requests.post('http://localhost:8000/api/admin/create-quiz',
+response = requests.post('http://localhost:8025/api/admin/create-quiz',
                         json={
                             'title': 'Python Quiz',
                             'topic': 'Python Programming',
@@ -525,7 +525,7 @@ response = requests.post('http://localhost:8000/api/admin/create-quiz',
                         }, headers=headers)
 
 # Run workflow
-response = requests.post(f'http://localhost:8000/api/workflow/quiz/{quiz_id}/run-complete-workflow',
+response = requests.post(f'http://localhost:8025/api/workflow/quiz/{quiz_id}/run-complete-workflow',
                         headers=headers)
 ```
 

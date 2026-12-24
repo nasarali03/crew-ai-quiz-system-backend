@@ -1,320 +1,196 @@
 # CrewAI Quiz System Backend Setup
 
-This document provides comprehensive setup instructions for the CrewAI Quiz System backend.
-
 ## Overview
 
 The backend is built with:
 
-- **FastAPI** - Modern Python web framework
-- **Firebase Firestore** - NoSQL database
-- **CrewAI** - AI agent orchestration framework
-- **Google Gemini & Groq** - LLM providers
-- **YouTube Transcript API** - Video processing
-- **SendGrid/SMTP** - Email services
+- **FastAPI** — REST API
+- **PostgreSQL 17** — relational database
+- **SQLAlchemy 2.1.10 async ORM** — data access
+- **Alembic** — schema migrations
+- **asyncpg** — PostgreSQL driver
+- **CrewAI + Groq/Gemini** — quiz/email agents
+- **YouTube Transcript API** — video processing
+- **SendGrid/Brevo/SMTP** — email delivery
 
 ## Prerequisites
 
-- Python 3.8+
-- Firebase project with Firestore enabled
-- Google API key (for Gemini)
-- Groq API key (alternative LLM)
-- Email service (SendGrid or SMTP)
+- Python 3.11+
+- PostgreSQL 17 (or a running PostgreSQL server)
+- Groq and/or Google Gemini API key for AI generation
+- Email provider credentials
+- YouTube transcript access for video processing
 
 ## Installation
 
-1. **Clone and navigate to backend directory:**
+1. **Install Python dependencies**
 
    ```bash
-   cd backend
-   ```
-
-2. **Install dependencies:**
-
-   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
    pip install -r requirements.txt
    ```
 
-3. **Set up environment variables:**
+2. **Start PostgreSQL**
 
    ```bash
-   cp env.example .env
+   docker run -d --name ai-quiz-postgres \
+     -e POSTGRES_USER=quiz \
+     -e POSTGRES_PASSWORD=quiz \
+     -e POSTGRES_DB=quizdb \
+     -p 127.0.0.1:5433:5432 \
+     postgres:17-alpine
    ```
 
-4. **Configure Firebase:**
+3. **Configure environment**
 
-   - Create a Firebase project at https://console.firebase.google.com
-   - Enable Firestore Database
-   - Generate a service account key
-   - Download the JSON file and place it in the backend directory
-   - Update `.env` with the path to your service account file
+   ```bash
+   cp .env.example .env
+   ```
 
-5. **Configure API keys:**
+   Set `DATABASE_URL` and API keys in `.env`:
 
-   - Get Google API key from https://console.cloud.google.com
-   - Get Groq API key from https://console.groq.com
-   - Update `.env` with your API keys
+   ```env
+   DATABASE_URL=postgresql+asyncpg://quiz:quiz@127.0.0.1:5433/quizdb
+   PORT=8025
+   FRONTEND_URL=http://localhost:3000
+   JWT_SECRET=change-me-to-a-long-random-secret
+   GROQ_API_KEY=your_groq_api_key
+   GOOGLE_API_KEY=your_google_api_key
+   SMTP_HOST=sandbox.smtp.mailtrap.io
+   SMTP_PORT=587
+   SMTP_USERNAME=your_smtp_username
+   SMTP_PASSWORD=your_smtp_password
+   SMTP_FROM_EMAIL=noreply@quizsystem.com
+   ```
 
-6. **Configure email service:**
-   - Option 1: Use SendGrid (recommended for production)
-   - Option 2: Use SMTP (Gmail, etc.)
+4. **Run migrations**
+
+   ```bash
+   alembic upgrade head
+   ```
+
+   This creates `admins`, `students`, `quizzes`, `questions`, `quiz_invitations`, `quiz_answers`, `quiz_results`, `video_submissions`, and `video_transcripts`.
+
+5. **Start the API**
+
+   ```bash
+   python run.py
+   # or
+   uvicorn app.main:app --host 127.0.0.1 --port 8025
+   ```
 
 ## Environment Variables
 
-Create a `.env` file with the following variables:
-
 ```env
-# Firebase Configuration
-FIREBASE_CREDENTIALS_PATH=path/to/your/firebase-service-account.json
+ENVIRONMENT=development
+HOST=0.0.0.0
+PORT=8025
+RELOAD=true
+DEBUG=true
+DATABASE_URL=postgresql+asyncpg://quiz:quiz@127.0.0.1:5433/quizdb
 
-# LLM API Keys
-GOOGLE_API_KEY=your_google_api_key_here
-GROQ_API_KEY=your_groq_api_key_here
-
-# JWT Configuration
+FRONTEND_URL=http://localhost:3000
 JWT_SECRET=your_jwt_secret_key_here
+JWT_ALGORITHM=HS256
+JWT_EXPIRE_MINUTES=1440
 
-# Email Configuration (SMTP)
+GROQ_API_KEY=your_groq_api_key_here
+GOOGLE_API_KEY=your_google_api_key_here
+
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USERNAME=your_email@gmail.com
 SMTP_PASSWORD=your_app_password
 SMTP_FROM_EMAIL=your_email@gmail.com
-
-# Email Configuration (SendGrid - Alternative)
-SENDGRID_API_KEY=your_sendgrid_api_key_here
-
-# Frontend URL
-FRONTEND_URL=http://localhost:3000
-
-# Server Configuration
-HOST=0.0.0.0
-PORT=8000
-RELOAD=true
-ENVIRONMENT=development
+# SENDGRID_API_KEY=your_sendgrid_api_key_here
 ```
 
-## Firebase Setup
-
-1. **Create Firebase Project:**
-
-   - Go to https://console.firebase.google.com
-   - Create a new project
-   - Enable Firestore Database
-
-2. **Generate Service Account:**
-
-   - Go to Project Settings > Service Accounts
-   - Click "Generate new private key"
-   - Download the JSON file
-   - Place it in your backend directory
-
-3. **Firestore Security Rules:**
-   ```javascript
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       // Allow read/write access to all documents
-       match /{document=**} {
-         allow read, write: if true;
-       }
-     }
-   }
-   ```
+If `DATABASE_URL` starts with `postgresql://` or `postgres://`, the application automatically upgrades it to the `postgresql+asyncpg://` driver.
 
 ## API Endpoints
 
 ### Authentication
 
-- `POST /api/auth/register` - Register admin
-- `POST /api/auth/login` - Login admin
-- `GET /api/auth/me` - Get current admin
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `POST /api/auth/google`
 
 ### Admin Management
 
-- `POST /api/admin/upload-students` - Upload student list
-- `GET /api/admin/students` - Get all students
-- `POST /api/admin/create-quiz` - Create quiz
-- `GET /api/admin/quizzes` - Get admin quizzes
-- `GET /api/admin/quiz/{quiz_id}/results` - Get quiz results
+- `POST /api/admin/upload-students`
+- `GET /api/admin/students`
+- `POST /api/admin/create-quiz`
+- `GET /api/admin/quizzes`
+- `GET /api/admin/quizzes/{quiz_id}`
+- `PUT /api/admin/quizzes/{quiz_id}`
+- `PATCH /api/admin/quizzes/{quiz_id}`
+- `POST /api/admin/quiz/{quiz_id}/generate-questions`
+- `GET /api/admin/quiz/{quiz_id}/questions`
+- `POST /api/admin/quiz/{quiz_id}/send-invitations`
+- `GET /api/admin/invitations`
+- `GET /api/admin/quiz/{quiz_id}/invitations`
+- `POST /api/admin/invitations/{invitation_id}/resend`
+- `PUT /api/admin/invitations/{invitation_id}/mark-used`
+- `GET /api/admin/quiz/{quiz_id}/results`
+- `GET /api/admin/results`
+- `GET /api/admin/quiz/{quiz_id}/export-results`
 
 ### Quiz System
 
-- `GET /api/quiz/{token}` - Get quiz by token
-- `GET /api/quiz/{token}/questions` - Get quiz questions
-- `POST /api/quiz/{token}/submit` - Submit quiz answers
-- `GET /api/quiz/{token}/status` - Get quiz status
+- `GET /api/quiz/{token}`
+- `GET /api/quiz/{token}/questions`
+- `POST /api/quiz/{token}/submit`
+- `GET /api/quiz/{token}/status`
 
 ### Video System
 
-- `POST /api/video/submit` - Submit video
-- `GET /api/video/submissions` - Get all submissions
-- `GET /api/video/submission/{id}/transcript` - Get video transcript
-- `POST /api/video/process-videos` - Process videos
-- `POST /api/video/final-ranking` - Final ranking
+- `POST /api/video/submit`
+- `GET /api/video/submissions`
+- `GET /api/video/submission/{submission_id}/transcript`
+- `POST /api/video/process-videos`
+- `POST /api/video/final-ranking`
+- `GET /api/video/rankings`
 
-### Workflow Management
+## Database Migrations
 
-- `POST /api/workflow/quiz/{quiz_id}/run-complete-workflow` - Run complete quiz workflow
-- `POST /api/workflow/quiz/{quiz_id}/run-scoring-workflow` - Run scoring workflow
-- `POST /api/workflow/run-video-processing-workflow` - Run video processing workflow
-- `POST /api/workflow/quiz/{quiz_id}/run-automated-workflow` - Run automated workflow
-
-## Running the Backend
-
-### Development Mode
+Alembic uses the async SQLAlchemy environment in `alembic/env.py`.
 
 ```bash
-python run.py
+# Apply all migrations
+alembic upgrade head
+
+# Create a migration after changing app/models/entities.py
+alembic revision --autogenerate -m "describe schema change"
+
+# Check current revision
+alembic current
 ```
 
-### Production Mode
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-### Using Docker (Optional)
-
-```bash
-docker build -t crewai-quiz-backend .
-docker run -p 8000:8000 crewai-quiz-backend
-```
-
-## CrewAI Agents
-
-The system includes 5 specialized CrewAI agents:
-
-1. **QuizGeneratorAgent** - Generates quiz questions using LLM
-2. **SendInvitationsAgent** - Sends personalized email invitations
-3. **ScoreAndNotifyAgent** - Scores quizzes and notifies top students
-4. **ProcessVideoAgent** - Processes video submissions and transcripts
-5. **FinalVideoRankingAgent** - Ranks videos and notifies winners
-
-## Workflow System
-
-The backend includes automated workflows:
-
-1. **Complete Quiz Workflow:**
-
-   - Generate quiz questions
-   - Send invitations to students
-   - Wait for quiz completion
-
-2. **Scoring Workflow:**
-
-   - Score quiz results
-   - Notify top 5 students
-
-3. **Video Processing Workflow:**
-   - Process video submissions
-   - Generate transcripts
-   - Final ranking and winner notification
-
-## Database Schema
-
-The system uses Firebase Firestore with the following collections:
-
-- `admins` - Admin users
-- `students` - Student information
-- `quizzes` - Quiz configurations
-- `questions` - Quiz questions
-- `quiz_invitations` - Quiz invitation tokens
-- `quiz_answers` - Student answers
-- `quiz_results` - Quiz results and rankings
-- `video_submissions` - Video submissions
-- `video_transcripts` - Video transcripts and analysis
+At startup the API verifies PostgreSQL connectivity and ensures the fixed development admin (`default-admin-id`) exists for the admin dashboard endpoints.
 
 ## Testing
 
-### Test the API
-
 ```bash
 # Health check
-curl http://localhost:8000/health
+curl http://127.0.0.1:8025/health
 
 # Register admin
-curl -X POST http://localhost:8000/api/auth/register \
+curl -X POST http://127.0.0.1:8025/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email": "admin@example.com", "password": "password", "name": "Admin"}'
+  -d '{"email":"admin@example.com","password":"password","name":"Admin"}'
 
 # Login
-curl -X POST http://localhost:8000/api/auth/login \
+curl -X POST http://127.0.0.1:8025/api/auth/login \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=admin@example.com&password=password"
 ```
 
-### Test CrewAI Agents
-
-```bash
-# Test quiz generation
-curl -X POST http://localhost:8000/api/workflow/quiz/{quiz_id}/run-complete-workflow \
-  -H "Authorization: Bearer YOUR_TOKEN"
-```
-
 ## Troubleshooting
 
-### Common Issues
-
-1. **Firebase Connection Error:**
-
-   - Check service account file path
-   - Verify Firebase project ID
-   - Ensure Firestore is enabled
-
-2. **LLM API Errors:**
-
-   - Verify API keys are correct
-   - Check API quotas and limits
-   - Ensure internet connectivity
-
-3. **Email Sending Issues:**
-
-   - Check SMTP credentials
-   - Verify SendGrid API key
-   - Check email service quotas
-
-4. **CrewAI Agent Errors:**
-   - Check LLM service configuration
-   - Verify agent dependencies
-   - Review agent logs
-
-### Logs
-
-The application logs are available in the console. For production, consider using a logging service like Loggly or CloudWatch.
-
-## Production Deployment
-
-### Environment Variables for Production
-
-```env
-ENVIRONMENT=production
-RELOAD=false
-HOST=0.0.0.0
-PORT=8000
-```
-
-### Security Considerations
-
-- Use strong JWT secrets
-- Implement rate limiting
-- Use HTTPS in production
-- Secure Firebase rules
-- Monitor API usage
-
-### Scaling
-
-- Use Firebase auto-scaling
-- Consider Redis for caching
-- Implement load balancing
-- Monitor performance metrics
-
-## Support
-
-For issues and questions:
-
-1. Check the logs for error messages
-2. Verify environment variables
-3. Test individual components
-4. Review Firebase console
-5. Check API documentation at http://localhost:8000/docs
+- **Database connection error** — verify PostgreSQL is running and `DATABASE_URL` is correct.
+- **Missing tables** — run `alembic upgrade head`.
+- **AI generation failures** — verify `GROQ_API_KEY` or `GOOGLE_API_KEY`.
+- **Invitation emails not sending** — verify SMTP/SendGrid/Brevo settings.
+- **CORS errors** — set `FRONTEND_URL` to the frontend origin.

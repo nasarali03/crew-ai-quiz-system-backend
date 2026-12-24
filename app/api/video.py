@@ -3,7 +3,7 @@ from typing import List
 
 from app.database import get_db
 from app.models.schemas import (
-    VideoSubmissionCreate, VideoSubmissionResponse, 
+    VideoSubmissionCreate, VideoSubmissionResponse,
     VideoTranscriptResponse, EmailNotification
 )
 from app.services.video_service import VideoService

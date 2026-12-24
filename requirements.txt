@@ -4,10 +4,13 @@ uvicorn[standard]
 python-multipart
 python-jose[cryptography]
 passlib[bcrypt]
+email-validator
 
-# Database - Firebase
-firebase-admin
-firebase
+# Database - PostgreSQL with latest SQLAlchemy async ORM
+sqlalchemy[asyncio]==2.1.10
+asyncpg
+alembic
+greenlet
 
 # CrewAI and AI
 crewai

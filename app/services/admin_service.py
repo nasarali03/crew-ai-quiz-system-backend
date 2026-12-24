@@ -8,12 +8,12 @@ from app.models.schemas import (
 )
 from app.agents.quiz_generator import QuizGeneratorAgent
 from app.agents.send_invitations import SendInvitationsAgent
-from app.services.firebase_service import FirebaseService
+from app.services.database_service import DatabaseService
 
 class AdminService:
     def __init__(self, db):
         self.db = db
-        self.firebase_service = FirebaseService(db)
+        self.database_service = DatabaseService(db)
 
     async def import_students(self, df: pd.DataFrame, admin_id: str) -> Dict[str, Any]:
         """Import students from Excel DataFrame"""
@@ -30,7 +30,7 @@ class AdminService:
                     "data": row.get('data', ''),
                     "extra_info": row.get('extra_info', '')
                 }
-                student = await self.firebase_service.create_student(student_dict)
+                student = await self.database_service.create_student(student_dict)
                 students.append(StudentResponse(
                     id=student['id'],
                     name=student['name'],
@@ -52,7 +52,7 @@ class AdminService:
 
     async def get_all_students(self) -> List[StudentResponse]:
         """Get all students"""
-        students = await self.firebase_service.get_all_students()
+        students = await self.database_service.get_all_students()
         return [
             StudentResponse(
                 id=student['id'],
@@ -82,11 +82,11 @@ class AdminService:
             "is_active": True
         }
         
-        print("💾 Saving quiz to Firebase...")
+        print("💾 Saving quiz to PostgreSQL...")
         print(f"📊 Quiz data: {quiz_dict}")
         
-        quiz = await self.firebase_service.create_quiz(quiz_dict)
-        print(f"✅ Quiz saved to Firebase with ID: {quiz['id']}")
+        quiz = await self.database_service.create_quiz(quiz_dict)
+        print(f"✅ Quiz saved to PostgreSQL with ID: {quiz['id']}")
         
         return QuizResponse(
             id=quiz['id'],
@@ -105,7 +105,7 @@ class AdminService:
     async def get_admin_quizzes(self, admin_id: str) -> List[QuizResponse]:
         """Get all quizzes for an admin"""
         print(f"🔍 Fetching quizzes for admin: {admin_id}")
-        quizzes = await self.firebase_service.get_quizzes_by_admin(admin_id)
+        quizzes = await self.database_service.get_quizzes_by_admin(admin_id)
         print(f"📊 Found {len(quizzes)} quizzes in database")
         
         for i, quiz in enumerate(quizzes):
@@ -131,7 +131,7 @@ class AdminService:
         """Get quiz results and rankings"""
         try:
             # Verify quiz belongs to admin
-            quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+            quiz = await self.database_service.get_quiz_by_id(quiz_id)
             if not quiz:
                 print(f"❌ AdminService: Quiz {quiz_id} not found")
                 return []
@@ -140,7 +140,7 @@ class AdminService:
                 print(f"❌ AdminService: Access denied for quiz {quiz_id}")
                 return []
             
-            results = await self.firebase_service.get_quiz_results_by_quiz(quiz_id)
+            results = await self.database_service.get_quiz_results_by_quiz(quiz_id)
             
             if not results:
                 print(f"⚠️ AdminService: No results found for quiz {quiz_id}")
@@ -150,7 +150,7 @@ class AdminService:
             ranked_results = []
             for i, result in enumerate(results, 1):
                 try:
-                    student = await self.firebase_service.get_student_by_id(result['student_id'])
+                    student = await self.database_service.get_student_by_id(result['student_id'])
                     if student:
                         ranked_results.append(QuizResultResponse(
                             id=result['id'],
@@ -183,8 +183,8 @@ class AdminService:
         try:
             print(f"🔍 AdminService: Fetching all quiz results for admin: {admin_id}")
             
-            # Get all quiz results from Firebase
-            all_results = await self.firebase_service.get_all_quiz_results()
+            # Get all quiz results from PostgreSQL
+            all_results = await self.database_service.get_all_quiz_results()
             
             if not all_results:
                 print("⚠️ AdminService: No quiz results found")
@@ -195,13 +195,13 @@ class AdminService:
             for result in all_results:
                 try:
                     # Get student data
-                    student = await self.firebase_service.get_student_by_id(result['student_id'])
+                    student = await self.database_service.get_student_by_id(result['student_id'])
                     if not student:
                         print(f"⚠️ AdminService: Student {result['student_id']} not found for result {result['id']}")
                         continue
                     
                     # Get quiz data
-                    quiz = await self.firebase_service.get_quiz_by_id(result['quiz_id'])
+                    quiz = await self.database_service.get_quiz_by_id(result['quiz_id'])
                     if not quiz:
                         print(f"⚠️ AdminService: Quiz {result['quiz_id']} not found for result {result['id']}")
                         continue
@@ -251,7 +251,7 @@ class AdminService:
     async def generate_quiz_questions(self, quiz_id: str, admin_id: str) -> Dict[str, Any]:
         """Trigger QuizGenerator agent to create questions"""
         # Verify quiz belongs to admin
-        quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+        quiz = await self.database_service.get_quiz_by_id(quiz_id)
         if not quiz or quiz['admin_id'] != admin_id:
             raise ValueError("Quiz not found or access denied")
         
@@ -277,7 +277,7 @@ class AdminService:
             print(f"📧 AdminService: Sending invitations for quiz {quiz_id}")
             
             # Verify quiz belongs to admin
-            quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+            quiz = await self.database_service.get_quiz_by_id(quiz_id)
             if not quiz or quiz.get('admin_id') != admin_id:
                 print(f"❌ AdminService: Quiz {quiz_id} not found or access denied for admin {admin_id}")
                 return {
@@ -306,7 +306,7 @@ class AdminService:
         """Get quiz questions for admin view (with correct answers)"""
         try:
             # Verify quiz belongs to admin
-            quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+            quiz = await self.database_service.get_quiz_by_id(quiz_id)
             if not quiz:
                 print(f"❌ AdminService: Quiz {quiz_id} not found")
                 return []
@@ -315,8 +315,8 @@ class AdminService:
                 print(f"❌ AdminService: Access denied for quiz {quiz_id}")
                 return []
             
-            # Get questions from Firebase
-            questions = await self.firebase_service.get_questions_by_quiz(quiz_id)
+            # Get questions from PostgreSQL
+            questions = await self.database_service.get_questions_by_quiz(quiz_id)
             
             if not questions:
                 print(f"⚠️ AdminService: No questions found for quiz {quiz_id}")
@@ -356,7 +356,7 @@ class AdminService:
     async def export_quiz_results(self, quiz_id: str, admin_id: str) -> Dict[str, Any]:
         """Export quiz results to Excel format"""
         # Get quiz and results
-        quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+        quiz = await self.database_service.get_quiz_by_id(quiz_id)
         if not quiz or quiz['admin_id'] != admin_id:
             raise ValueError("Quiz not found or access denied")
         
@@ -373,7 +373,7 @@ class AdminService:
 
     async def get_quiz_by_id(self, quiz_id: str) -> Dict[str, Any]:
         """Get a specific quiz by ID"""
-        quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+        quiz = await self.database_service.get_quiz_by_id(quiz_id)
         if not quiz:
             raise ValueError("Quiz not found")
         return quiz
@@ -383,8 +383,8 @@ class AdminService:
         try:
             print(f"🔍 AdminService: Fetching invitations for admin: {admin_id}")
             
-            # Get all invitations from Firebase
-            invitations = await self.firebase_service.get_all_invitations()
+            # Get all invitations from PostgreSQL
+            invitations = await self.database_service.get_all_invitations()
             
             if not invitations:
                 print("⚠️ AdminService: No invitations found")
@@ -395,13 +395,13 @@ class AdminService:
             for invitation in invitations:
                 try:
                     # Get student data
-                    student = await self.firebase_service.get_student_by_id(invitation['student_id'])
+                    student = await self.database_service.get_student_by_id(invitation['student_id'])
                     if not student:
                         print(f"⚠️ AdminService: Student {invitation['student_id']} not found for invitation {invitation['id']}")
                         continue
                     
                     # Get quiz data
-                    quiz = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
+                    quiz = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
                     if not quiz:
                         print(f"⚠️ AdminService: Quiz {invitation['quiz_id']} not found for invitation {invitation['id']}")
                         continue
@@ -448,18 +448,18 @@ class AdminService:
         """Get invitations for a specific quiz"""
         try:
             # Verify quiz belongs to admin
-            quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+            quiz = await self.database_service.get_quiz_by_id(quiz_id)
             if not quiz or quiz.get('admin_id') != admin_id:
                 print(f"❌ AdminService: Quiz {quiz_id} not found or access denied")
                 return []
             
-            invitations = await self.firebase_service.get_invitations_by_quiz(quiz_id)
+            invitations = await self.database_service.get_invitations_by_quiz(quiz_id)
             
             # Enrich with student data
             enriched_invitations = []
             for invitation in invitations:
                 try:
-                    student = await self.firebase_service.get_student_by_id(invitation['student_id'])
+                    student = await self.database_service.get_student_by_id(invitation['student_id'])
                     if student:
                         frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000')
                         quiz_link = f"{frontend_url}/quiz/{invitation['token']}"
@@ -492,17 +492,17 @@ class AdminService:
         """Mark an invitation as used"""
         try:
             # Get invitation to verify it belongs to admin's quiz
-            invitation = await self.firebase_service.get_invitation_by_token(invitation_id)
+            invitation = await self.database_service.get_invitation_by_id(invitation_id)
             if not invitation:
                 print(f"❌ AdminService: Invitation {invitation_id} not found")
                 return False
             
-            quiz = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
+            quiz = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
             if not quiz or quiz.get('admin_id') != admin_id:
                 print(f"❌ AdminService: Access denied for invitation {invitation_id}")
                 return False
             
-            return await self.firebase_service.mark_invitation_as_used(invitation_id)
+            return await self.database_service.mark_invitation_as_used(invitation_id)
             
         except Exception as e:
             print(f"❌ AdminService: Error marking invitation as used: {str(e)}")
@@ -512,26 +512,38 @@ class AdminService:
         """Resend an invitation"""
         try:
             # Get invitation to verify it belongs to admin's quiz
-            invitation = await self.firebase_service.get_invitation_by_token(invitation_id)
+            invitation = await self.database_service.get_invitation_by_id(invitation_id)
             if not invitation:
                 print(f"❌ AdminService: Invitation {invitation_id} not found")
                 return False
             
-            quiz = await self.firebase_service.get_quiz_by_id(invitation['quiz_id'])
+            quiz = await self.database_service.get_quiz_by_id(invitation['quiz_id'])
             if not quiz or quiz.get('admin_id') != admin_id:
                 print(f"❌ AdminService: Access denied for invitation {invitation_id}")
                 return False
             
-            return await self.firebase_service.resend_invitation(invitation_id)
+            return await self.database_service.resend_invitation(invitation_id)
             
         except Exception as e:
             print(f"❌ AdminService: Error resending invitation: {str(e)}")
             return False
 
+    async def update_quiz_status(self, quiz_id: str, is_active: bool, admin_id: str) -> Dict[str, Any]:
+        """Activate or deactivate a quiz without changing its other settings"""
+        quiz = await self.database_service.get_quiz_by_id(quiz_id)
+        if not quiz or quiz.get('admin_id') != admin_id:
+            raise ValueError("Quiz not found or access denied")
+
+        success = await self.database_service.update_quiz(quiz_id, {"is_active": is_active})
+        if not success:
+            raise ValueError("Failed to update quiz status")
+
+        return await self.database_service.get_quiz_by_id(quiz_id)
+
     async def update_quiz(self, quiz_id: str, quiz_data: QuizCreate, admin_id: str) -> Dict[str, Any]:
         """Update a quiz"""
         # Verify quiz exists and belongs to admin
-        quiz = await self.firebase_service.get_quiz_by_id(quiz_id)
+        quiz = await self.database_service.get_quiz_by_id(quiz_id)
         if not quiz or quiz['admin_id'] != admin_id:
             raise ValueError("Quiz not found or access denied")
         
@@ -540,16 +552,16 @@ class AdminService:
             "title": quiz_data.title,
             "description": quiz_data.description,
             "topic": quiz_data.topic,
-            "difficulty": str(quiz_data.difficulty),
+            "difficulty": quiz_data.difficulty.value if hasattr(quiz_data.difficulty, 'value') else quiz_data.difficulty,
             "time_per_question": quiz_data.time_per_question,
-            "question_type": str(quiz_data.question_type),
+            "question_type": quiz_data.question_type.value if hasattr(quiz_data.question_type, 'value') else quiz_data.question_type,
             "total_questions": quiz_data.total_questions,
             "updated_at": datetime.utcnow()
         }
         
-        success = await self.firebase_service.update_quiz(quiz_id, update_data)
+        success = await self.database_service.update_quiz(quiz_id, update_data)
         if not success:
             raise ValueError("Failed to update quiz")
         
         # Return updated quiz
-        return await self.firebase_service.get_quiz_by_id(quiz_id)
+        return await self.database_service.get_quiz_by_id(quiz_id)

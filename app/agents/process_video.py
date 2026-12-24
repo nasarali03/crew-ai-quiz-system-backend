@@ -44,8 +44,8 @@ class ProcessVideoAgent:
             )
             
             # Save transcript and analysis to database
-            from app.services.firebase_service import FirebaseService
-            firebase_service = FirebaseService(self.db)
+            from app.services.database_service import DatabaseService
+            database_service = DatabaseService(self.db)
             
             transcript_dict = {
                 "video_submission_id": video_submission['id'],
@@ -55,10 +55,10 @@ class ProcessVideoAgent:
                 "topic_coverage": analysis['topic_coverage'],
                 "evaluation": analysis
             }
-            transcript = await firebase_service.create_video_transcript(transcript_dict)
+            transcript = await database_service.create_video_transcript(transcript_dict)
             
             # Mark video as processed
-            await firebase_service.update_video_submission(
+            await database_service.update_video_submission(
                 video_submission['id'],
                 {"is_processed": True, "processed_at": "now()"}
             )
