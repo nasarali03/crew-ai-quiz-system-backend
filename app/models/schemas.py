@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
@@ -177,8 +177,15 @@ class EmailNotification(BaseModel):
 # Admin schemas
 class AdminCreate(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8, max_length=72)  # bcrypt's limit
     name: str
+
+class EmailVerification(BaseModel):
+    token: str
+    password: str
+
+class ResendVerification(BaseModel):
+    email: EmailStr
 
 class AdminLogin(BaseModel):
     email: EmailStr
@@ -189,6 +196,9 @@ class AdminResponse(BaseModel):
     email: str
     name: str
     created_at: datetime
+    status: str
+    email_verified: bool
+    is_super_admin: bool
     
     class Config:
         from_attributes = True

@@ -95,8 +95,8 @@ JWT_SECRET=your_jwt_secret_key_here
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=1440
 
-# Required: emails allowed to be admins (empty = nobody)
-ADMIN_EMAILS=you@example.com
+# Required: emails of the super admins who approve professors
+SUPER_ADMIN_EMAILS=you@example.com
 # Required for Google login
 GOOGLE_CLIENT_ID=
 

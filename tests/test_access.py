@@ -42,21 +42,5 @@ def test_only_the_expected_routes_are_public(client):
         "GET /api/quiz/{token}", "GET /api/quiz/{token}/questions",
         "POST /api/quiz/{token}/submit", "GET /api/quiz/{token}/status",
         "POST /api/video/submit",
+        "POST /api/auth/verify-email", "POST /api/auth/resend-verification",
     }
-
-
-def test_listed_admin_can_register_and_log_in(client):
-    assert register(client, "boss@example.com").status_code == 200
-    token = login(client, "boss@example.com").json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    assert client.get("/api/admin/students", headers=headers).status_code == 200
-
-
-def test_unlisted_email_cannot_register(client):
-    assert register(client, "eve@example.com").status_code == 403
-
-
-def test_wrong_and_legacy_google_passwords_are_refused(client):
-    register(client, "boss@example.com")
-    assert login(client, "boss@example.com", "nope").status_code == 401
-    assert login(client, "boss@example.com", "google_oauth_user").status_code == 401

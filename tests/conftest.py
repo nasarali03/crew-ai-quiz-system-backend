@@ -18,7 +18,7 @@ assert TEST_DATABASE_URL.rsplit("/", 1)[-1].endswith("_test"), "test database na
 os.environ.update(
     DATABASE_URL=TEST_DATABASE_URL,
     JWT_SECRET="test-secret-not-used-anywhere-else",
-    ADMIN_EMAILS="boss@example.com",
+    SUPER_ADMIN_EMAILS="boss@example.com",
     GOOGLE_CLIENT_ID="",
     GROQ_API_KEY="test",
 )
@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.main import app
+from app.services import account_emails
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -54,7 +55,15 @@ def migrated_database():
 
 
 @pytest.fixture
-def client(migrated_database):
+def outbox(monkeypatch):
+    """Capture account emails instead of sending them: (recipient, link)."""
+    sent = []
+    monkeypatch.setattr(account_emails, "deliver", lambda to, subject, body, link: sent.append((to, link)))
+    return sent
+
+
+@pytest.fixture
+def client(migrated_database, outbox):
     run_sql("TRUNCATE admins CASCADE")
     with TestClient(app) as test_client:
         yield test_client
