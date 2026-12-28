@@ -48,12 +48,13 @@ app.add_middleware(
 
 # Include routers
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
-app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
+admin_only = [Depends(auth.get_current_admin)]
+app.include_router(admin.router, prefix="/api/admin", tags=["Admin"], dependencies=admin_only)
 app.include_router(quiz.router, prefix="/api/quiz", tags=["Quiz"])
 app.include_router(video.router, prefix="/api/video", tags=["Video"])
 app.include_router(workflow.router, prefix="/api/workflow", tags=["Workflow"])
-app.include_router(crewai.router, prefix="/api/crewai", tags=["CrewAI"])
-app.include_router(simple_quiz.router, prefix="/api/simple-quiz", tags=["Simple Quiz"])
+app.include_router(crewai.router, prefix="/api/crewai", tags=["CrewAI"], dependencies=admin_only)
+app.include_router(simple_quiz.router, prefix="/api/simple-quiz", tags=["Simple Quiz"], dependencies=admin_only)
 
 @app.get("/")
 async def root():
@@ -71,7 +72,7 @@ async def health_check():
 async def api_health_check():
     return {"status": "healthy", "service": "crewai-quiz-api", "version": "1.0.0"}
 
-@app.get("/api/test-groq")
+@app.get("/api/test-groq", dependencies=admin_only)
 async def test_groq():
     """Test Groq API connection"""
     try:
@@ -102,7 +103,7 @@ async def test_groq():
             "error": str(e)
         }
 
-@app.post("/api/test-ai-questions")
+@app.post("/api/test-ai-questions", dependencies=admin_only)
 async def test_ai_questions():
     """Test AI question generation and print to terminal"""
     try:
@@ -151,7 +152,7 @@ async def test_ai_questions():
             "error": str(e)
         }
 
-@app.delete("/api/clear-all-quizzes")
+@app.delete("/api/clear-all-quizzes", dependencies=admin_only)
 async def clear_all_quizzes(db=Depends(get_db)):
     """Clear all quizzes from database (for testing)"""
     try:
@@ -179,7 +180,7 @@ async def clear_all_quizzes(db=Depends(get_db)):
             "error": str(e)
         }
 
-@app.post("/api/test-crewai-system")
+@app.post("/api/test-crewai-system", dependencies=admin_only)
 async def test_crewai_system(db=Depends(get_db)):
     """Test the complete CrewAI system with a sample query"""
     try:

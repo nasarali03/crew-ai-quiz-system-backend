@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List
 
+from app.api.auth import get_current_admin
 from app.database import get_db
 from app.models.schemas import (
     QuizResponse, QuestionResponse, QuizSubmission, 
@@ -59,7 +60,7 @@ async def get_quiz_status(
         raise HTTPException(status_code=404, detail="Quiz not found or token invalid")
     return status
 
-@router.get("/debug/invitations")
+@router.get("/debug/invitations", dependencies=[Depends(get_current_admin)])
 async def debug_invitations(db = Depends(get_db)):
     """Debug endpoint to check all invitations in database"""
     from app.services.database_service import DatabaseService

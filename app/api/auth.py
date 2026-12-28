@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import os
+import secrets
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -12,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
 from app.models.schemas import AdminCreate, AdminResponse, Token, TokenData
-from app.services.auth_service import AuthService
+from app.services.auth_service import AuthService, is_allowed_admin
 from app.services.database_service import DatabaseService
 
 load_dotenv()
@@ -20,7 +21,9 @@ load_dotenv()
 router = APIRouter()
 
 # Security
-SECRET_KEY = os.getenv("JWT_SECRET", "your-secret-key")
+SECRET_KEY = os.getenv("JWT_SECRET")
+if not SECRET_KEY:
+    raise RuntimeError("JWT_SECRET must be set")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))
 
@@ -53,7 +56,7 @@ async def get_current_admin(token: str = Depends(oauth2_scheme), db=Depends(get_
         raise credentials_exception
 
     admin = await DatabaseService(db).get_admin_by_id(admin_id)
-    if admin is None:
+    if admin is None or not is_allowed_admin(admin["email"]):
         raise credentials_exception
     return admin
 
@@ -61,6 +64,11 @@ async def get_current_admin(token: str = Depends(oauth2_scheme), db=Depends(get_
 @router.post("/register", response_model=AdminResponse)
 async def register_admin(admin_data: AdminCreate, db=Depends(get_db)):
     """Register a new admin."""
+    if not is_allowed_admin(admin_data.email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This email is not allowed to register as an admin",
+        )
     auth_service = AuthService(db)
     try:
         return await auth_service.create_admin(admin_data)
@@ -109,8 +117,25 @@ async def google_login(request: dict, db=Depends(get_db)):
             detail="Google token is required",
         )
 
+    client_id = os.getenv("GOOGLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google login is not configured",
+        )
+
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
+            token_info = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"access_token": google_token},
+            )
+            # Reject tokens Google issued to some other application.
+            if token_info.status_code != 200 or token_info.json().get("aud") != client_id:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid Google token",
+                )
             google_response = await client.get(
                 "https://www.googleapis.com/oauth2/v1/userinfo",
                 params={"access_token": google_token},
@@ -136,6 +161,12 @@ async def google_login(request: dict, db=Depends(get_db)):
             detail="Email not provided by Google",
         )
 
+    if not google_user.get("verified_email") or not is_allowed_admin(email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This Google account is not allowed to sign in as an admin",
+        )
+
     auth_service = AuthService(db)
     admin = await auth_service.get_admin_by_email(email)
     if not admin:
@@ -143,7 +174,8 @@ async def google_login(request: dict, db=Depends(get_db)):
             AdminCreate(
                 name=name,
                 email=email,
-                password="google_oauth_user",
+                # Unguessable: this account signs in through Google.
+                password=secrets.token_urlsafe(32),
             )
         )
 

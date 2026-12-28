@@ -9,7 +9,6 @@ from app.models.schemas import (
     ExcelUploadResponse, QuizResultResponse
 )
 from app.services.admin_service import AdminService
-# from app.api.auth import get_current_admin  # Temporarily disabled for testing
 
 router = APIRouter()
 

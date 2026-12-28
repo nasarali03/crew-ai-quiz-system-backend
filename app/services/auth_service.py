@@ -1,3 +1,4 @@
+import os
 from typing import Optional
 
 from passlib.context import CryptContext
@@ -6,6 +7,15 @@ from app.models.schemas import AdminCreate, AdminResponse
 from app.services.database_service import DatabaseService
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Older builds gave every Google sign-up this password. Never accept it.
+LEGACY_GOOGLE_PASSWORD = "google_oauth_user"
+
+
+def is_allowed_admin(email: str) -> bool:
+    """Only emails listed in ADMIN_EMAILS may be admins. Empty list: nobody."""
+    allowed = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",")}
+    return bool(email) and email.lower() in allowed - {""}
 
 
 class AuthService:
@@ -58,6 +68,9 @@ class AuthService:
 
     async def authenticate_admin(self, email: str, password: str) -> Optional[AdminResponse]:
         """Authenticate admin with email and password."""
+        if password == LEGACY_GOOGLE_PASSWORD or not is_allowed_admin(email):
+            return None
+
         admin = await self.database_service.get_admin_by_email(email)
         if not admin:
             return None

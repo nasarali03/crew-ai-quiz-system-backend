@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List
 
+from app.api.auth import get_current_admin
 from app.database import get_db
 from app.models.schemas import (
     VideoSubmissionCreate, VideoSubmissionResponse,
@@ -9,6 +10,7 @@ from app.models.schemas import (
 from app.services.video_service import VideoService
 
 router = APIRouter()
+admin_only = [Depends(get_current_admin)]
 
 @router.post("/submit", response_model=VideoSubmissionResponse)
 async def submit_video(
@@ -23,7 +25,7 @@ async def submit_video(
         raise HTTPException(status_code=400, detail="Invalid video submission")
     return submission
 
-@router.get("/submissions", response_model=List[VideoSubmissionResponse])
+@router.get("/submissions", response_model=List[VideoSubmissionResponse], dependencies=admin_only)
 async def get_video_submissions(
     db = Depends(get_db)
 ):
@@ -31,7 +33,7 @@ async def get_video_submissions(
     video_service = VideoService(db)
     return await video_service.get_all_submissions()
 
-@router.get("/submission/{submission_id}/transcript", response_model=VideoTranscriptResponse)
+@router.get("/submission/{submission_id}/transcript", response_model=VideoTranscriptResponse, dependencies=admin_only)
 async def get_video_transcript(
     submission_id: str,
     db = Depends(get_db)
@@ -43,7 +45,7 @@ async def get_video_transcript(
         raise HTTPException(status_code=404, detail="Transcript not found")
     return transcript
 
-@router.post("/process-videos")
+@router.post("/process-videos", dependencies=admin_only)
 async def process_videos(
     db = Depends(get_db)
 ):
@@ -51,7 +53,7 @@ async def process_videos(
     video_service = VideoService(db)
     return await video_service.process_all_pending_videos()
 
-@router.post("/final-ranking")
+@router.post("/final-ranking", dependencies=admin_only)
 async def final_video_ranking(
     db = Depends(get_db)
 ):
@@ -59,7 +61,7 @@ async def final_video_ranking(
     video_service = VideoService(db)
     return await video_service.final_video_ranking()
 
-@router.get("/rankings")
+@router.get("/rankings", dependencies=admin_only)
 async def get_video_rankings(
     db = Depends(get_db)
 ):

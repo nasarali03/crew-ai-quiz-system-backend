@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -191,8 +191,12 @@ class DatabaseService:
 
     async def get_admin_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         admin = (
-            await self.db.execute(select(Admin).where(Admin.email == email))
-        ).scalar_one_or_none()
+            await self.db.execute(
+                select(Admin)
+                .where(func.lower(Admin.email) == email.lower())
+                .order_by(Admin.created_at)
+            )
+        ).scalars().first()
         return admin_to_dict(admin) if admin else None
 
     async def get_admin_by_id(self, admin_id: str) -> Optional[Dict[str, Any]]:
