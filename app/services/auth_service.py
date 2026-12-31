@@ -1,10 +1,10 @@
-import os
 import secrets
 from datetime import datetime, timezone
 from typing import Optional
 
 from passlib.context import CryptContext
 
+from app.config.settings import SUPER_ADMIN_EMAILS
 from app.models.schemas import AdminCreate, AdminResponse
 from app.services.database_service import DatabaseService
 
@@ -16,8 +16,7 @@ LEGACY_GOOGLE_PASSWORD = "google_oauth_user"
 
 def is_super_admin(email: str) -> bool:
     """Super admins are listed in SUPER_ADMIN_EMAILS. Empty list: nobody."""
-    listed = {e.strip().lower() for e in os.getenv("SUPER_ADMIN_EMAILS", "").split(",")}
-    return bool(email) and email.lower() in listed - {""}
+    return bool(email) and email.lower() in SUPER_ADMIN_EMAILS
 
 
 def sign_in_problem(admin: dict) -> Optional[str]:

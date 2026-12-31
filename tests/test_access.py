@@ -21,7 +21,7 @@ def login(client, email, password=PASSWORD):
         ("get", "/api/video/submissions"),
         ("post", "/api/video/final-ranking"),
         ("get", "/api/quiz/debug/invitations"),
-        ("post", "/api/crewai/process-query"),
+        ("post", "/api/workflow/run-video-processing-workflow"),
     ],
 )
 def test_protected_routes_refuse_anonymous(client, method, path):

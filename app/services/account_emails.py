@@ -1,19 +1,20 @@
 """Account emails. Sent from a background thread so requests do not wait on SMTP."""
 
 import asyncio
-import os
+
+from app.config.settings import ENVIRONMENT, FRONTEND_URL
 
 from app.services.email_service import EmailService
 
 
 def _frontend(path: str) -> str:
-    return os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/") + path
+    return FRONTEND_URL + path
 
 
 def deliver(to_email: str, subject: str, body: str, link: str) -> None:
     sent = asyncio.run(EmailService().send_email(to_email, subject, body))
     # Without working email, developers still need the link.
-    if not sent and os.getenv("ENVIRONMENT") == "development":
+    if not sent and ENVIRONMENT == "development":
         print(f"✉️  Email not sent. Development link for {to_email}: {link}")
 
 

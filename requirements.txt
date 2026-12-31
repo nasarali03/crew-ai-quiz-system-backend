@@ -12,8 +12,8 @@ asyncpg
 alembic
 greenlet
 
-# CrewAI and AI
-crewai
+# AI
+
 google-generativeai
 groq
 
@@ -34,7 +34,7 @@ httpx
 requests
 
 # Environment
-python-dotenv
+python-decouple
 
 # CORS
 fastapi-cors

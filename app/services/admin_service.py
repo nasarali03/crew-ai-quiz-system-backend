@@ -1,5 +1,5 @@
 import pandas as pd
-import os
+from app.config.settings import FRONTEND_URL
 from typing import List, Dict, Any
 from datetime import datetime
 from app.models.schemas import (
@@ -412,7 +412,7 @@ class AdminService:
                         continue
                     
                     # Create quiz link
-                    frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+                    frontend_url = FRONTEND_URL
                     quiz_link = f"{frontend_url}/quiz/{invitation['token']}"
                     
                     # Format invitation data
@@ -461,7 +461,7 @@ class AdminService:
                 try:
                     student = await self.database_service.get_student_by_id(invitation['student_id'])
                     if student:
-                        frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+                        frontend_url = FRONTEND_URL
                         quiz_link = f"{frontend_url}/quiz/{invitation['token']}"
                         
                         enriched_invitation = {

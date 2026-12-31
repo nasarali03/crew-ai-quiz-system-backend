@@ -1,15 +1,10 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-import os
-from dotenv import load_dotenv
-
-# Load environment variables
-load_dotenv()
+from app.config.settings import FRONTEND_URL
 
 # Import routers
-from app.api import admin, quiz, video, auth, workflow, crewai, simple_quiz, professors
+from app.api import admin, quiz, video, auth, workflow, professors
 from app.database import init_db, close_db, check_connection, get_db
 
 
@@ -27,7 +22,7 @@ async def lifespan(app: FastAPI):
 
 # Create FastAPI app
 app = FastAPI(
-    title="CrewAI Quiz System API",
+    title="Quiz System API",
     description="Backend API for automated quiz generation and student management",
     version="1.0.0",
     lifespan=lifespan,
@@ -39,7 +34,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-        os.getenv("FRONTEND_URL", "http://localhost:3000")
+        FRONTEND_URL,
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -56,12 +51,10 @@ app.include_router(admin.router, prefix="/api/admin", tags=["Admin"], dependenci
 app.include_router(quiz.router, prefix="/api/quiz", tags=["Quiz"])
 app.include_router(video.router, prefix="/api/video", tags=["Video"])
 app.include_router(workflow.router, prefix="/api/workflow", tags=["Workflow"])
-app.include_router(crewai.router, prefix="/api/crewai", tags=["CrewAI"], dependencies=admin_only)
-app.include_router(simple_quiz.router, prefix="/api/simple-quiz", tags=["Simple Quiz"], dependencies=admin_only)
 
 @app.get("/")
 async def root():
-    return {"message": "CrewAI Quiz System API", "status": "running"}
+    return {"message": "Quiz System API", "status": "running"}
 
 @app.get("/health")
 async def health_check():
@@ -69,11 +62,11 @@ async def health_check():
         await check_connection()
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}")
-    return {"status": "healthy", "service": "crewai-quiz-api", "database": "postgresql"}
+    return {"status": "healthy", "service": "quiz-api", "database": "postgresql"}
 
 @app.get("/api/health")
 async def api_health_check():
-    return {"status": "healthy", "service": "crewai-quiz-api", "version": "1.0.0"}
+    return {"status": "healthy", "service": "quiz-api", "version": "1.0.0"}
 
 @app.get("/api/test-groq", dependencies=super_only)
 async def test_groq():
@@ -86,9 +79,7 @@ async def test_groq():
         print(f"🔑 Groq API Key configured: {bool(llm_service.groq_api_key)}")
         
         # Test with a simple prompt
-        response = await llm_service.generate_with_groq(
-            "Generate 2 multiple choice questions about Python programming. Return in JSON format with questions array."
-        )
+        response = await llm_service.generate_text("Reply with one short sentence: is the connection working?")
         
         print(f"✅ Groq test successful, response length: {len(response)}")
         
@@ -117,13 +108,11 @@ async def test_ai_questions():
         print("=" * 50)
         
         # Generate questions using AI
-        questions_data = await llm_service.generate_quiz_questions(
+        questions = await llm_service.generate_quiz_questions(
             topic="Python Programming",
             difficulty="medium",
             num_questions=3
         )
-        
-        questions = questions_data.get('questions', [])
         print(f"📝 Generated {len(questions)} AI questions:")
         print("=" * 50)
         
@@ -180,46 +169,6 @@ async def clear_all_quizzes(db=Depends(get_db)):
         return {
             "success": False,
             "message": f"Error clearing quizzes: {str(e)}",
-            "error": str(e)
-        }
-
-@app.post("/api/test-crewai-system", dependencies=super_only)
-async def test_crewai_system(db=Depends(get_db)):
-    """Test the complete CrewAI system with a sample query"""
-    try:
-        from app.agents.crewai_quiz_system import CrewAIQuizSystem
-
-        print("🧪 Testing complete CrewAI system...")
-        print("=" * 50)
-
-        crewai_system = CrewAIQuizSystem(db)
-        
-        # Test with a sample query
-        test_query = "Create a medium difficulty quiz about machine learning with 3 questions"
-        
-        print(f"📝 Test Query: {test_query}")
-        print("🤖 Processing through CrewAI system...")
-        
-        result = await crewai_system.process_user_query(
-            user_query=test_query,
-            context={"test": True, "source": "api_test"}
-        )
-        
-        print(f"📋 CrewAI Result: {result}")
-        print("=" * 50)
-        
-        return {
-            "success": True,
-            "message": "CrewAI system test completed successfully",
-            "test_query": test_query,
-            "result": result
-        }
-        
-    except Exception as e:
-        print(f"❌ CrewAI system test failed: {str(e)}")
-        return {
-            "success": False,
-            "message": f"CrewAI system test failed: {str(e)}",
             "error": str(e)
         }
 

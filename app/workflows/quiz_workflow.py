@@ -1,9 +1,8 @@
 """
-CrewAI Quiz System Workflow
+Quiz System Workflow
 Orchestrates the complete quiz generation, invitation, and evaluation process
 """
 
-from crewai import Crew, Process
 from typing import Dict, Any, List
 import asyncio
 from app.agents.quiz_generator import QuizGeneratorAgent

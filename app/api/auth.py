@@ -1,8 +1,6 @@
 from datetime import datetime, timedelta, timezone
-import os
 from typing import Optional
 
-from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 import httpx
@@ -22,17 +20,16 @@ from app.models.schemas import (
 from app.services import account_emails
 from app.services.auth_service import AuthService, is_super_admin, sign_in_problem, to_response
 from app.services.database_service import DatabaseService
-
-load_dotenv()
+from app.config.settings import GOOGLE_CLIENT_ID, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET
 
 router = APIRouter()
 
 # Security
-SECRET_KEY = os.getenv("JWT_SECRET")
+SECRET_KEY = JWT_SECRET
 if not SECRET_KEY:
     raise RuntimeError("JWT_SECRET must be set")
-ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))
+ALGORITHM = JWT_ALGORITHM
+ACCESS_TOKEN_EXPIRE_MINUTES = int(JWT_EXPIRE_MINUTES)
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
@@ -168,7 +165,7 @@ async def google_login(request: dict, db=Depends(get_db)):
             detail="Google token is required",
         )
 
-    client_id = os.getenv("GOOGLE_CLIENT_ID")
+    client_id = GOOGLE_CLIENT_ID
     if not client_id:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
