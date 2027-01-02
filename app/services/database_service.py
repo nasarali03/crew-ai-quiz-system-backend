@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,8 @@ def admin_to_dict(admin: Admin) -> Dict[str, Any]:
         "email": admin.email,
         "password": admin.password,
         "name": admin.name,
+        "status": admin.status,
+        "email_verified_at": admin.email_verified_at,
         "created_at": admin.created_at,
         "updated_at": admin.updated_at,
     }
@@ -181,7 +183,7 @@ class DatabaseService:
     async def create_admin(self, admin_data: Dict[str, Any]) -> Dict[str, Any]:
         admin = Admin(
             email=admin_data["email"],
-            password=admin_data["password"],
+            password=admin_data.get("password", "!unset"),
             name=admin_data["name"],
         )
         self.db.add(admin)
@@ -191,13 +193,31 @@ class DatabaseService:
 
     async def get_admin_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         admin = (
-            await self.db.execute(select(Admin).where(Admin.email == email))
-        ).scalar_one_or_none()
+            await self.db.execute(
+                select(Admin)
+                .where(func.lower(Admin.email) == email.lower())
+                .order_by(Admin.created_at)
+            )
+        ).scalars().first()
         return admin_to_dict(admin) if admin else None
 
     async def get_admin_by_id(self, admin_id: str) -> Optional[Dict[str, Any]]:
         admin = await self.db.get(Admin, admin_id)
         return admin_to_dict(admin) if admin else None
+
+    async def get_all_admins(self) -> List[Dict[str, Any]]:
+        admins = (
+            await self.db.execute(select(Admin).order_by(Admin.created_at.desc()))
+        ).scalars().all()
+        return [admin_to_dict(admin) for admin in admins]
+
+    async def update_admin(self, admin_id: str, values: Dict[str, Any]) -> Dict[str, Any]:
+        admin = await self.db.get(Admin, admin_id)
+        for key, value in values.items():
+            setattr(admin, key, value)
+        await self._commit()
+        await self._refresh(admin)
+        return admin_to_dict(admin)
 
     # Student operations
     async def create_student(self, student_data: Dict[str, Any]) -> Dict[str, Any]:

@@ -1,23 +1,23 @@
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-import os
 import requests
 import json
-from dotenv import load_dotenv
 from sendgrid import SendGridAPIClient
+from app.config.settings import (
+    SENDGRID_API_KEY, SMTP_FROM_EMAIL, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USERNAME,
+)
 from sendgrid.helpers.mail import Mail
 
-load_dotenv()
 
 class EmailService:
     def __init__(self):
-        self.smtp_host = os.getenv("SMTP_HOST")
-        self.smtp_port = int(os.getenv("SMTP_PORT", 587))
-        self.smtp_username = os.getenv("SMTP_USERNAME")
-        self.smtp_password = os.getenv("SMTP_PASSWORD")
-        self.from_email = os.getenv("SMTP_FROM_EMAIL")
-        self.sendgrid_api_key = os.getenv("SENDGRID_API_KEY")
+        self.smtp_host = SMTP_HOST
+        self.smtp_port = SMTP_PORT
+        self.smtp_username = SMTP_USERNAME
+        self.smtp_password = SMTP_PASSWORD
+        self.from_email = SMTP_FROM_EMAIL
+        self.sendgrid_api_key = SENDGRID_API_KEY
         
         # Determine which email service to use (priority: Mailtrap > Gmail SMTP > SendGrid > Other SMTP)
         if self.smtp_host == "sandbox.smtp.mailtrap.io":

@@ -1,26 +1,17 @@
-from crewai import Agent, Task, Crew
-from typing import Dict, Any, List
+from typing import Dict, Any
 import secrets
-import os
-import json
 import asyncio
 from datetime import datetime
-from dotenv import load_dotenv
+from app.config.settings import FRONTEND_URL
+from app.services import email_templates
 from app.services.email_service import EmailService
-from app.services.llm_service import LLMService
-from app.config.crewai_config import configure_crewai_groq
-from app.agents.email_generator import EmailGeneratorAgent
 
-load_dotenv()
-configure_crewai_groq()
 
 class SendInvitationsAgent:
     def __init__(self, db):
         self.db = db
         self.email_service = EmailService()
-        self.llm_service = LLMService()
-        self.email_generator = EmailGeneratorAgent()
-        
+
     async def send_invitations(self, quiz) -> Dict[str, Any]:
         """Send personalized quiz invitations to all students"""
         
@@ -34,39 +25,6 @@ class SendInvitationsAgent:
                 "success": False,
                 "message": "No students found to send invitations to"
             }
-        
-        # Define the Email Invitation Agent using CrewAI with Groq LLM
-        invitation_agent = Agent(
-            role='Educational Communication Specialist',
-            goal='Create personalized, engaging, and professional quiz invitation emails that motivate students to participate',
-            backstory="""You are an expert in educational communication with deep understanding of:
-            - Student psychology and motivation
-            - Professional email writing
-            - Educational engagement strategies
-            - Clear and concise communication
-            - Building excitement for learning activities
-            
-            You excel at writing emails that are:
-            - Personalized and warm
-            - Clear about expectations
-            - Motivating and encouraging
-            - Professional yet friendly
-            - Informative without being overwhelming""",
-            verbose=True,
-            allow_delegation=False
-        )
-        
-        # Generate email template once using CrewAI
-        print("🤖 Generating email template using CrewAI...")
-        quiz_data = {
-            'title': quiz['title'],
-            'topic': quiz['topic'],
-            'difficulty': quiz['difficulty'],
-            'time_per_question': quiz['time_per_question'],
-            'total_questions': quiz['total_questions']
-        }
-        
-        email_template = await self.email_generator.generate_bulk_quiz_invitation(quiz_data)
         
         # Create invitation tokens and send emails one at a time
         invitations_sent = 0
@@ -131,30 +89,14 @@ class SendInvitationsAgent:
                 print(f"✅ Created enhanced invitation in PostgreSQL with ID: {invitation['id']}")
                 print(f"📊 Invitation includes {len(quiz_questions)} questions snapshot")
 
-                # Create personalized quiz link for localhost development
-                frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000')
-                # Ensure the URL doesn't have trailing slash
-                frontend_url = frontend_url.rstrip('/')
-                quiz_link = f"{frontend_url}/quiz/{token}"
-                
-                print(f"🔗 Generated quiz link: {quiz_link}")
-                print(f"📝 Token length: {len(token)} characters")
-
-                # Personalize the email template
-                personalized_subject = email_template['subject']
-                personalized_body = email_template['body'].replace('{{QUIZ_LINK}}', quiz_link)
-                personalized_body = personalized_body.replace('Dear Student', f"Dear {student['name']}")
-                
-                print(f"📧 Email body contains link: {'{{QUIZ_LINK}}' in email_template['body']}")
-                print(f"📧 Personalized body contains actual link: {quiz_link in personalized_body}")
+                quiz_link = f"{FRONTEND_URL}/quiz/{token}"
+                email = email_templates.quiz_invitation(student['name'], quiz, quiz_link)
 
                 print(f"📧 Sending email to {student['name']} ({student['email']})")
-
-                # Send the email
                 email_sent = await self.email_service.send_email(
                     to_email=student['email'],
-                    subject=personalized_subject,
-                    body=personalized_body
+                    subject=email['subject'],
+                    body=email['body']
                 )
 
                 if email_sent:

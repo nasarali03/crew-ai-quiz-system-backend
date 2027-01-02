@@ -73,6 +73,11 @@ JWT_SECRET=change-me-to-a-long-random-secret
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=1440
 
+# Required: emails of the super admins who approve professors
+SUPER_ADMIN_EMAILS=you@example.com
+# Required for Google login
+GOOGLE_CLIENT_ID=
+
 GROQ_API_KEY=your_groq_api_key
 GOOGLE_API_KEY=your_google_api_key
 
@@ -185,3 +190,21 @@ backend/
 ## Notes on External Services
 
 Quiz generation, invitation emails, and video processing call external LLM/email/YouTube services. Database CRUD, tokenized quiz taking, scoring, and results work without those external calls. Configure real API keys to use the AI/email workflows.
+
+## Professor accounts
+
+1. A professor registers and verifies their email.
+2. A super admin (`SUPER_ADMIN_EMAILS`) approves them on the **Professors** page.
+3. The professor can then sign in.
+
+In development, if email is not configured, the verification link is printed in the server log.
+
+Approved professors currently share students, quizzes and videos; per-professor separation is not built yet.
+
+## Tests
+
+```bash
+docker exec ai-quiz-postgres createdb -U quiz quizdb_test   # once
+pip install -r requirements-dev.txt
+python -m pytest
+```

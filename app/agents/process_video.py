@@ -1,12 +1,8 @@
-from crewai import Agent, Task, Crew
 from typing import Dict, Any, List
-import os
 import re
-from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi
 from app.services.llm_service import LLMService
 
-load_dotenv()
 
 class ProcessVideoAgent:
     def __init__(self, db):

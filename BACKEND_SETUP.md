@@ -95,6 +95,11 @@ JWT_SECRET=your_jwt_secret_key_here
 JWT_ALGORITHM=HS256
 JWT_EXPIRE_MINUTES=1440
 
+# Required: emails of the super admins who approve professors
+SUPER_ADMIN_EMAILS=you@example.com
+# Required for Google login
+GOOGLE_CLIENT_ID=
+
 GROQ_API_KEY=your_groq_api_key_here
 GOOGLE_API_KEY=your_google_api_key_here
 

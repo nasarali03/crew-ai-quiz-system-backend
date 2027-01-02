@@ -3,7 +3,6 @@ import os
 import sys
 
 from alembic import context
-from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -11,7 +10,6 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Ensure the backend package is importable regardless of invocation directory.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-load_dotenv()
 
 from app.database import DATABASE_URL  # noqa: E402
 from app.models.entities import Base  # noqa: E402

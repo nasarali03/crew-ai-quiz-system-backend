@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator
 
-from dotenv import load_dotenv
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.models.entities import Admin
 
-load_dotenv()
+from app.config.settings import DATABASE_URL as RAW_DATABASE_URL
+
 
 DEFAULT_ADMIN_ID = "default-admin-id"
 DEFAULT_ADMIN_EMAIL = "default-admin@quizsystem.local"
@@ -27,7 +26,7 @@ def _normalize_database_url(url: str) -> str:
 
 
 DATABASE_URL = _normalize_database_url(
-    os.getenv("DATABASE_URL", "postgresql+asyncpg://quiz:quiz@127.0.0.1:5433/quizdb")
+    RAW_DATABASE_URL
 )
 
 engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)

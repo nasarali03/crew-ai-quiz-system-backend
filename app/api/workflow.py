@@ -1,5 +1,5 @@
 """
-Workflow API endpoints for CrewAI Quiz System
+Workflow API endpoints for the Quiz System
 Handles automated workflow execution
 """
 
